@@ -5,6 +5,10 @@ Scripts used for the manuscript on the NLR repertoire of 45 Lamiaceae genomes
 Only scripts that produced results or figures of the paper are included; raw genomes,
 intermediate files and results are not part of this repository.
 Software versions: see [`SOFTWARE_VERSIONS.md`](SOFTWARE_VERSIONS.md).
+## Requirements
+Conda environments for each step are provided in `environments/`. Create them with:
+
+    conda env create -f environments/<step>.yml
 
 ## Layout and order of execution
 
@@ -42,3 +46,6 @@ The code in this repository is released under the MIT License (see `LICENSE`).
 
 - `data/Table_S_threshold_sensitivity.tsv`: conserved-core clades under 12 combinations of species thresholds and mean-copy limits (Supplementary Methods S1).
 - `scripts/03_family_tree/eds1/refs_extra.fasta` and `tbn_queries.fasta`: reference and query sequences used to identify EDS1, PAD4 and SAG101 (Supplementary Methods S3).
+
+## Citation
+Mollà Valls, I., & Bombarely, A. (in preparation). Small core, wild periphery: ADR1 anchors a clustered and structurally conserved pan-NLRome across 45 Lamiaceae genomes.

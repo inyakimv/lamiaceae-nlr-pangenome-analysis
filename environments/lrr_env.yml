@@ -1,0 +1,15 @@
+name: lrr_env
+# Structure-aware LRR annotation (winding number; Xu et al., 2024) used by
+# scripts/12_pfam_full/lrr_structure_check.py.
+# LRR-Annotation itself is not on conda (the PyPI package geom-lrr 1.2 contains no code):
+#   git clone https://github.com/amcerbu/LRR-Annotation   # commit 968173d0a6257c2ae1d9d3c315d2ddac077ac91d
+# and pass the clone path as the first argument of lrr_structure_check.py.
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11.18
+  - numpy=2.4.6
+  - scipy=1.17.1
+  - biopython=1.88
+  - matplotlib=3.11.2
+  - tqdm=4.70.1

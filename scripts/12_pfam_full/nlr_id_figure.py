@@ -18,7 +18,7 @@ from matplotlib.patches import Patch
 ap = argparse.ArgumentParser()
 ap.add_argument("res"); ap.add_argument("tree"); ap.add_argument("n0"); ap.add_argument("out")
 ap.add_argument("--top", type=int, default=15); ap.add_argument("--min-clade", type=int, default=20)
-ap.add_argument("--core", default="18,38,42,76")
+ap.add_argument("--core", default="18,38,42,76"); ap.add_argument("--reverse", action="store_true")
 a = ap.parse_args()
 CORE = {int(x) for x in a.core.split(",")}
 POS_COL = {"N-terminal": "#2471a3", "internal": "#7f8c8d", "C-terminal": "#c0392b"}
@@ -75,6 +75,7 @@ with open(a.n0) as f:
 for s in {s for v in in_hog.values() for s in v} | {s for v in has_id.values() for s in v}:
     if s not in order: order.append(s)
 
+if a.reverse: order = order[::-1]
 # ---- draw
 fig = plt.figure(figsize=(11, 9))
 gs = fig.add_gridspec(2, 2, height_ratios=[1, 1.05], width_ratios=[1, 1], hspace=0.35, wspace=0.55)

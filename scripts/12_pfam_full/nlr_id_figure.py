@@ -21,7 +21,7 @@ ap.add_argument("--top", type=int, default=15); ap.add_argument("--min-clade", t
 ap.add_argument("--core", default="18,38,42,76"); ap.add_argument("--reverse", action="store_true")
 a = ap.parse_args()
 CORE = {int(x) for x in a.core.split(",")}
-POS_COL = {"N-terminal": "#2471a3", "internal": "#7f8c8d", "C-terminal": "#c0392b"}
+POS_COL = {"N-terminal": "#4890C8", "internal": "#9E9E9E", "C-terminal": "#C2447C"}
 
 def tsv(fn):
     with open(os.path.join(a.res, fn)) as f: return list(csv.DictReader(f, delimiter="\t"))
@@ -95,22 +95,22 @@ ax.set_title("a", loc="left", fontweight="bold", x=-0.45)
 
 ax = fig.add_subplot(gs[0, 1])
 y = range(len(clades))[::-1]
-cols = ["#c0392b" if clade_num(r["clade"]) in CORE else "#9a9a9a" for r in clades]
+cols = ["#0F8F7E" if clade_num(r["clade"]) in CORE else "#BFBFBF" for r in clades]
 ax.barh(list(y), [float(r["fraction"]) * 100 for r in clades], color=cols, height=0.7)
 for yy, r in zip(y, clades):
     ax.text(float(r["fraction"]) * 100 + 0.4, yy, f"{r['genes_with_ID']}/{r['nbarc_genes_in_clade']}", va="center", fontsize=7)
 ax.set_yticks(list(y)); ax.set_yticklabels([f"Clade {clade_num(r['clade']):02d}" if clade_num(r["clade"]) is not None else r["clade"] for r in clades], fontsize=8)
 ax.set_xlabel("NB-ARC genes carrying an ID (%)"); ax.spines[["top", "right"]].set_visible(False)
 ax.set_xlim(0, max(float(r["fraction"]) for r in clades) * 100 * 1.3)
-ax.legend(handles=[Patch(color="#c0392b", label="core clade"), Patch(color="#9a9a9a", label="other clade")], frameon=False, fontsize=7, loc="lower right")
+ax.legend(handles=[Patch(color="#0F8F7E", label="core clade"), Patch(color="#BFBFBF", label="other clade")], frameon=False, fontsize=7, loc="lower right")
 ax.set_title("b", loc="left", fontweight="bold", x=-0.3)
 
 ax = fig.add_subplot(gs[1, :])
 for i, r in enumerate(fus):
     k = (r["HOG"], r["domain"])
     for j, s in enumerate(order):
-        if s in has_id[k]: c = "#c0392b"
-        elif s in in_hog[r["HOG"]]: c = "#f2d7d5"
+        if s in has_id[k]: c = "#C2447C"
+        elif s in in_hog[r["HOG"]]: c = "#F2D4E1"
         else: continue
         ax.add_patch(plt.Rectangle((j, i), 0.9, 0.85, color=c, lw=0))
 ax.set_xlim(0, len(order)); ax.set_ylim(len(fus), 0)
@@ -118,7 +118,7 @@ ax.set_xticks([j + 0.45 for j in range(len(order))]); ax.set_xticklabels([label(
 ax.set_yticks([i + 0.42 for i in range(len(fus))])
 ax.set_yticklabels([f"{r['domain']} ({r['HOG'].replace('N0.', '')})  {r['n_species_with_ID']}/{r['n_species_in_HOG']}" for r in fus], fontsize=7.5)
 ax.tick_params(length=0); ax.spines[:].set_visible(False)
-ax.legend(handles=[Patch(color="#c0392b", label="fusion present"), Patch(color="#f2d7d5", label="ortholog in HOG, no ID")],
+ax.legend(handles=[Patch(color="#C2447C", label="fusion present"), Patch(color="#F2D4E1", label="ortholog in HOG, no ID")],
           frameon=False, fontsize=7, loc="upper left", bbox_to_anchor=(1.0, 1.0))
 ax.set_title("c", loc="left", fontweight="bold", x=-0.3)
 

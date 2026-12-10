@@ -41,27 +41,36 @@ hdr = ["species","n_chrom_scale_seqs","fraction_assembly_in_them","genes","nlrs"
 with open(os.path.join(a.out, "telomere_by_species.tsv"), "w") as o:
     o.write("\t".join(hdr) + "\n")
     for r in per_sp: o.write("\t".join(map(str, r)) + "\n")
+# Benjamini-Hochberg q-values for the per-species Mann-Whitney tests
+_p = [float(r[10]) for r in per_sp]; _o = sorted(range(len(_p)), key=lambda i: _p[i]); _q = [0.0] * len(_p); _prev = 1.0
+for _rank, _i in reversed(list(enumerate(_o, 1))):
+    _prev = min(_prev, _p[_i] * len(_p) / _rank); _q[_i] = _prev
+for r, q in zip(per_sp, _q): r.append(f"{q:.2e}")
+hdr.append("bh_q")
+with open(os.path.join(a.out, "telomere_by_species.tsv"), "w") as o:
+    o.write("\t".join(hdr) + "\n")
+    for r in per_sp: o.write("\t".join(map(str, r)) + "\n")
 used = {r[0] for r in per_sp}
 dA = np.array([float(r[7]) for r in rows if r[0] in used]); dN = np.array([float(r[7]) for r in rows if r[0] in used and r[8] == 1])
 OR, pf = fisher_exact([[(dN < 0.1).sum(), (dN >= 0.1).sum()], [(dA < 0.1).sum(), (dA >= 0.1).sum()]])
-enr = np.array([float(r[9]) for r in per_sp]); sig = sum(1 for r in per_sp if float(r[10]) < 0.05 and float(r[9]) > 1)
+enr = np.array([float(r[9]) for r in per_sp]); sig = sum(1 for r in per_sp if float(r[11]) < 0.05 and float(r[9]) > 1)
 print(f"species analysed: {len(per_sp)} of {len(species)}")
 print(f"pooled: NLRs in terminal 10 %: {(dN < 0.1).mean():.3f}  vs all genes: {(dA < 0.1).mean():.3f}  (odds ratio {OR:.2f}, Fisher p = {pf:.1e})")
 print(f"median relative distance to end: NLRs {np.median(dN):.3f}, all genes {np.median(dA):.3f}")
-print(f"per-species terminal enrichment: median {np.median(enr):.2f} (range {enr.min():.2f}-{enr.max():.2f}); species with NLRs significantly closer to ends (p < 0.05): {sig} of {len(per_sp)}")
+print(f"per-species terminal enrichment: median {np.median(enr):.2f} (range {enr.min():.2f}-{enr.max():.2f}); species with NLRs significantly closer to ends (BH q < 0.05): {sig} of {len(per_sp)}")
 plt.rcParams.update({"font.size": 9, "font.family": "sans-serif"})
 fig, ax = plt.subplots(1, 2, figsize=(10, 7), gridspec_kw={"width_ratios": [1.1, 1]}); bins = np.linspace(0, 0.5, 26)
 ax[0].hist(dA, bins=bins, density=True, histtype="stepfilled", color="#bfbfbf", label=f"All genes (n = {len(dA):,})")
-ax[0].hist(dN, bins=bins, density=True, histtype="step", lw=2, color="#c0392b", label=f"NLR genes (n = {len(dN):,})")
+ax[0].hist(dN, bins=bins, density=True, histtype="step", lw=2, color="#C2447C", label=f"NLR genes (n = {len(dN):,})")
 ax[0].set_xlabel("Relative distance to the nearest chromosome end"); ax[0].set_ylabel("Density")
 ax[0].set_xticks([0, 0.1, 0.2, 0.3, 0.4, 0.5]); ax[0].set_xticklabels(["0\n(end)", "0.1", "0.2", "0.3", "0.4", "0.5\n(middle)"])
 ax[0].axvline(0.1, color="k", lw=0.8, ls=":"); ax[0].legend(frameon=False, fontsize=8); ax[0].set_title("a", loc="left", fontweight="bold")
 order = sorted(per_sp, key=lambda r: float(r[9])); y = np.arange(len(order))
-ax[1].barh(y, [float(r[9]) for r in order], color=["#c0392b" if float(r[10]) < 0.05 else "#7f8c8d" for r in order], height=0.75)
+ax[1].barh(y, [float(r[9]) for r in order], color=["#C2447C" if float(r[11]) < 0.05 else "#9E9E9E" for r in order], height=0.75)
 ax[1].axvline(1, color="k", lw=0.8, ls="--"); ax[1].set_yticks(y); ax[1].set_yticklabels([r[0].replace("_x_", " × ").replace("_", " ") for r in order], fontsize=7, fontstyle="italic"); ax[1].set_ylim(-0.7, len(order) - 0.3)
 ax[1].set_xlabel("NLR enrichment in the terminal 10 % of arms\n(NLR fraction / all-gene fraction)"); ax[1].set_title("b", loc="left", fontweight="bold")
 from matplotlib.patches import Patch
-ax[1].legend(handles=[Patch(color="#c0392b", label="NLRs closer to ends (p < 0.05)"), Patch(color="#7f8c8d", label="not significant")], frameon=False, fontsize=7, loc="lower right")
+ax[1].legend(handles=[Patch(color="#C2447C", label="NLRs closer to ends (BH q < 0.05)"), Patch(color="#9E9E9E", label="not significant")], frameon=False, fontsize=7, loc="lower right")
 for s in ("top", "right"): ax[0].spines[s].set_visible(False); ax[1].spines[s].set_visible(False)
 fig.tight_layout()
 for ext in ("png", "pdf"): fig.savefig(os.path.join(a.out, f"nlr_vs_genes_position.{ext}"), dpi=300, bbox_inches="tight")

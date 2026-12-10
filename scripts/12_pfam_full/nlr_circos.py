@@ -35,7 +35,7 @@ def nlr_class(g):
     if r["has_TIR"] == "1": return "TNL"
     if r["has_RxN"] == "1": return "CNL"
     return "NL"
-COL = {"CNL": "#d35400", "TNL": "#2471a3", "RNL": "#1e8449", "NL": "#7f8c8d"}
+COL = {"CNL": "#0072B2", "TNL": "#D17A00", "RNL": "#7A5195", "NL": "#9E9E9E"}   # as in the NB-ARC family tree figure
 
 genes = collections.defaultdict(list)
 for r in csv.DictReader(open(a.positions), delimiter="\t"):
@@ -70,15 +70,15 @@ for k, sp in enumerate(a.species):
         t0 = sector.add_track((97, 100)); t0.axis(fc="#4d4d4d", ec="none")
         t1 = sector.add_track((84, 95)); t1.axis(fc="#f4f4f4", ec="none")
         t1.fill_between(mids, ha, vmin=0, vmax=max_all, color="#9e9e9e")
-        t2 = sector.add_track((70, 82)); t2.axis(fc="#fbeeee", ec="none")
-        t2.bar(mids, hn, width=a.bin * 0.9, vmin=0, vmax=max_nlr, color="#c0392b")
+        t2 = sector.add_track((70, 82)); t2.axis(fc="#FBEFF4", ec="none")
+        t2.bar(mids, hn, width=a.bin * 0.9, vmin=0, vmax=max_nlr, color="#C2447C")
         t3 = sector.add_track((60, 68))
         for cls in ("NL", "CNL", "TNL", "RNL"):
             xs = [int(r["start"]) for r in nlrs if r["seq"] == s and nlr_class(r["gene"]) == cls]
             if xs: t3.scatter(xs, [0.5] * len(xs), vmin=0, vmax=1, s=6, color=COL[cls], lw=0)
         t4 = sector.add_track((54, 59))
         xs = [int(r["start"]) for r in nlrs if r["seq"] == s and clade.get(r["gene"]) in core]
-        if xs: t4.scatter(xs, [0.5] * len(xs), vmin=0, vmax=1, s=14, marker="v", color="black", lw=0)
+        if xs: t4.scatter(xs, [0.5] * len(xs), vmin=0, vmax=1, s=14, marker="v", color="#0F8F7E", lw=0)
     ax = fig.add_subplot(nrow, ncol, k + 1, projection="polar")
     circos.plotfig(ax=ax)
     n_nlr = len(nlrs)
@@ -87,10 +87,10 @@ for k, sp in enumerate(a.species):
     ax.text(0.5, 0.5, it + f"\n{n_nlr} NLRs\n{len(seqs)} sequences ≥5 Mb",
             transform=ax.transAxes, ha="center", va="center", fontsize=9)
 
-handles = [Line2D([], [], marker="o", ls="", color=COL[c], label=c) for c in ("CNL", "TNL", "RNL", "NL")]
-handles += [Line2D([], [], marker="v", ls="", color="black", label="core clade (18, 38, 42, 76)"),
+handles = [Line2D([], [], marker="o", ls="", color=COL[c], label={"TNL": "TIR-NLR"}.get(c, c)) for c in ("CNL", "TNL", "RNL", "NL")]
+handles += [Line2D([], [], marker="v", ls="", color="#0F8F7E", label="core clade (18, 38, 42, 76)"),
             Line2D([], [], color="#9e9e9e", lw=6, label="all genes per Mb"),
-            Line2D([], [], color="#c0392b", lw=6, label="NLR genes per Mb")]
+            Line2D([], [], color="#C2447C", lw=6, label="NLR genes per Mb")]
 fig.legend(handles=handles, loc="lower center", ncol=4, frameon=False, fontsize=8)
 fig.tight_layout(rect=(0, 0.05, 1, 1))
 for ext in ("png", "pdf"):

@@ -34,7 +34,7 @@ with PdfPages(a.out + ".pdf") as pdf:
                 y = -i
                 ax.add_patch(plt.Rectangle((0, y - 0.3), L[s] / mx, 0.6, fc="#e6e6e6", ec="#8c8c8c", lw=0.4))
                 xs = [p / mx for c, p in nlr[sp] if c == s]
-                ax.vlines(xs, y - 0.3, y + 0.3, color="#c0392b", lw=0.5)
+                ax.vlines(xs, y - 0.3, y + 0.3, color="#C2447C", lw=0.5)
             ax.set_xlim(-0.02, 1.02); ax.set_ylim(-len(seqs) + 0.3, 0.9)
             st = stats.get(sp, {})
             enr = f"\nterminal enrichment {st['terminal_enrichment']}" if st else ""

@@ -206,17 +206,24 @@ def main():
     fails = sum(1 for o in out_rows if o["status"].startswith("fail"))
     nostruct = sum(1 for o in out_rows if o["status"] == "no_structure")
     core = [o for o in usable if o["core"] == "yes"]
-    msg = (f"sampled {len(out_rows)}; usable {len(usable)} (annotation failures {fails}, structures missing {nostruct})\n"
+    def frac(x, n):
+        return f"{x / n:8.1%}" if n else "     n/a"
+    n_u, n_s = len(usable), len(sl)
+    core_s = sum(o["has_struct_LRR"] for o in core)
+    core_m = sum(1 for o in core if o["has_struct_LRR"] and not o["has_pfam_LRR"])
+    med_cov = f"{st.median(covs):8.2f}" if covs else "     n/a"
+    med_rep = f"{st.median(o['struct_repeats'] for o in sl):8.1f}" if sl else "     n/a"
+    msg = (f"sampled {len(out_rows)}; usable {n_u} (annotation failures {fails}, structures missing {nostruct})\n"
            f"structural LRR = >= {a.min_repeats:g} repeats; Pfam LRR = families LRR*, i-Evalue <= {a.pfam_ievalue:g}, within the crop\n\n"
            f"                                   unweighted   weighted (population)\n"
-           f"proteins with structural LRR        {sum(ind_s)/len(usable):8.1%}     {wmean(ind_s, W):8.1%}\n"
-           f"proteins with Pfam LRR              {sum(ind_p)/len(usable):8.1%}     {wmean(ind_p, W):8.1%}\n"
-           f"struct-LRR proteins missed by Pfam  {sum(ind_miss)/len(sl):8.1%}     {wmean(ind_miss, Ws):8.1%}\n"
-           f"median Pfam coverage of struct LRR  {st.median(covs):8.2f}\n"
-           f"median structural repeats           {st.median(o['struct_repeats'] for o in sl):8.1f}\n\n"
+           f"proteins with structural LRR        {frac(sum(ind_s), n_u)}     {wmean(ind_s, W):8.1%}\n"
+           f"proteins with Pfam LRR              {frac(sum(ind_p), n_u)}     {wmean(ind_p, W):8.1%}\n"
+           f"struct-LRR proteins missed by Pfam  {frac(sum(ind_miss), n_s)}     {wmean(ind_miss, Ws):8.1%}\n"
+           f"median Pfam coverage of struct LRR  {med_cov}\n"
+           f"median structural repeats           {med_rep}\n\n"
            f"cross-tab (unweighted): both {both}, structure only {s_only}, Pfam only {p_only}, neither {none}\n"
-           f"core clades: {len(core)} proteins, structural LRR {sum(o['has_struct_LRR'] for o in core)/len(core):.1%}, "
-           f"missed by Pfam {sum(1 for o in core if o['has_struct_LRR'] and not o['has_pfam_LRR'])/max(1, sum(o['has_struct_LRR'] for o in core)):.1%}\n")
+           f"core clades: {len(core)} proteins, structural LRR {frac(core_s, len(core)).strip()}, "
+           f"missed by Pfam {frac(core_m, core_s).strip()}\n")
     with open(a.out + "_summary.txt", "w") as fs:
         fs.write(msg)
     print(msg)

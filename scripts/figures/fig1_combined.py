@@ -61,6 +61,9 @@ axB.set_xlabel("Complete-like NLR genes (ANNEVO)")
 for i, l in enumerate(leaves):
     axB.text(-0.012, i, disp(l), ha="right", va="center", fontsize=6.8, fontstyle="italic", transform=axB.get_yaxis_transform())
 axB.legend(handles=[Patch(color=C_DIP, label="Diploid"), Patch(color=C_POLY, label="Polyploid")], title="Ploidy", frameon=False, fontsize=8, title_fontsize=8, loc="upper right")
+# PGLS (Pagel's lambda) on log10 complete-like counts, ASTRAL-Pro tree; from 15_gainloss/pgls/fig1a_pgls.tsv
+axB.text(0.97, 0.012, "Polyploid vs diploid: 1.87-fold\nPGLS (Pagel's \u03bb), p = 0.0011", transform=axB.transAxes,
+         ha="right", va="bottom", fontsize=7, color="#555555")
 
 # b
 m = max(x.max(), y.max()) * 1.05

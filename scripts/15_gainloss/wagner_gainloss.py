@@ -21,6 +21,7 @@ Input tree: Newick (e.g. ASTRAL output, unrooted); it is rooted on the branch
 to --outgroup. Matrix: rows clades, columns species (build_clade_matrix.py).
 
 Outputs:
+  OUT_rooted.nwk    the rooted tree, internal nodes labelled with their ids
   OUT_nodes.tsv     node, parent, n_leaves, leaves (the clade of species below the branch above the node)
   OUT_branches.tsv  per branch: copies gained, copies lost, clades gained, clades lost
   OUT_events.tsv    every presence/absence change: clade, node, gain/loss, copies at parent -> node
@@ -189,6 +190,12 @@ def main():
         cand = [n for n in nodes if set(leaves_of[n]) >= ing]
         stem = min(cand, key=lambda n: len(leaves_of[n]))
 
+    def to_newick(n):
+        if not n.ch:
+            return n.name
+        return "(" + ",".join(to_newick(c) for c in n.ch) + ")" + n.id
+    with open(a.out + "_rooted.nwk", "w") as fo:          # rooted topology, internal nodes labelled with their ids
+        fo.write(to_newick(root) + ";\n")
     with open(a.out + "_nodes.tsv", "w") as fo:
         fo.write("node\tparent\tn_leaves\tleaves\n")
         for n in nodes:

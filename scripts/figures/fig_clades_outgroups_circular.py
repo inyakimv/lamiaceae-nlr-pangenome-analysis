@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 from matplotlib import cm
 from Bio import Phylo
-import sys; F=sys.argv[1].rstrip("/")+"/"; CONS=sys.argv[2]; GENES=sys.argv[3]; OUT=sys.argv[4]
+import sys, collections; F=sys.argv[1].rstrip("/")+"/"; CONS=sys.argv[2]; GENES=sys.argv[3]; OUT=sys.argv[4]
 ROOT=sys.argv[5] if len(sys.argv)>5 else "midpoint"  # "midpoint" or a clade id to use as outgroup, e.g. Clade18
 MATRIX=sys.argv[6]; INGROUP=sys.argv[7]; STATUS=sys.argv[8] if len(sys.argv)>8 else None
 OGS=["Paulownia_tomentosa","Erythranthe_guttata","Sesamum_indicum","Antirrhinum_majus","Olea_europaea","Solanum_lycopersicum"]  # nearest to Lamiaceae first (BUSCO species tree)
@@ -29,9 +29,17 @@ else:
     status={c:("shared" if lam_n[c]>0 and og_n.loc[c].sum()>0 else "lam_only" if lam_n[c]>0 else "og_only" if og_n.loc[c].sum()>0 else "none") for c in mat.index}
 t=Phylo.read(F+"refs_collapsed.treefile","newick"); (t.root_at_midpoint() if ROOT=="midpoint" else t.root_with_outgroup({"name":ROOT})); t.ladderize()
 info={r["clade_id"]:r for r in csv.DictReader(open(F+"refs_clade_info.csv"))}
+# Paraleonurus japonicus is excluded from the paper but still has leaves in the reference tree: drop them from the composition
+EXCL=collections.Counter()
+for line in open(F+"refs_clade_members.tsv"):
+    f=line.split()
+    if len(f)>=2 and "Paraleonurus" in f[1]: EXCL[f[0]]+=1
+for cid,k in EXCL.items():
+    if cid in info: info[cid]["n_lamiaceae"]=str(max(0,int(info[cid]["n_lamiaceae"])-k))
+print(f"excluded {sum(EXCL.values())} Paraleonurus leaves from the composition ring ({len(EXCL)} clades)")
 cons=pd.read_csv(CONS,sep="\t").set_index("clade")
 exp=pd.read_csv(GENES,sep="\t").set_index("clade")
-COL=dict(lam="#0F8F7E",ath="#C9184A",cnl="#0072B2",tnl="#D17A00",rnl="#7A5195")
+COL=dict(lam="#0F8F7E",ath="#4D4D4D",cnl="#0072B2",tnl="#D17A00",rnl="#7A5195")
 INK="#222"; MUTED="#6b6b6b"; BG="#fcfcfb"
 NOTE={"Clade18":"ADR1/NRG1","Clade59":"ZAR1 refs","Clade10":"RPP13","Clade06":"MLA","Clade11":"RPS2/RPS5","Clade14":"Ptr1","Clade27":"R3a/I2","Clade25":"Mi-1/Prf","Clade57":"NRC1-4","Clade71":"NRC0"}
 leaves=t.get_terminals(); N=len(leaves)
@@ -89,8 +97,9 @@ for l in leaves:
         ax.bar(T,OW*0.82,width=step*0.88,bottom=RO+k*OW,color=OGC if n else "none",
                edgecolor="none" if n else "#e2e2e2",linewidth=.3,zorder=3)
     stt=status.get(cid,"none")
-    if stt=="shared":   ax.bar(T,RSb-RSa,width=step*0.88,bottom=RSa,color="#222",linewidth=0,zorder=3)
-    elif stt=="lam_only": ax.bar(T,RSb-RSa,width=step*0.88,bottom=RSa,color="white",edgecolor="#222",linewidth=.5,zorder=3)
+    if stt=="shared":   ax.bar(T,RSb-RSa,width=step*0.88,bottom=RSa,color="#6B6B6B",linewidth=0,zorder=3)
+    elif stt=="lam_stem": ax.bar(T,RSb-RSa,width=step*0.88,bottom=RSa,color="#085F54",linewidth=0,zorder=3)
+    elif stt in ("lam_within","lam_only"): ax.bar(T,RSb-RSa,width=step*0.88,bottom=RSa,color="white",edgecolor=COL["lam"],linewidth=.6,zorder=3)
     elif stt=="og_only":  ax.bar(T,RSb-RSa,width=step*0.88,bottom=RSa,color="white",edgecolor="#8a8a8a",hatch="//////",linewidth=.4,zorder=3)
     deg=np.degrees(T); rot=90-deg; left=np.sin(T)<0
     if left: rot+=180
@@ -109,16 +118,17 @@ fig.suptitle("NB-ARC clades of Lamiaceae and the outgroup NLRs placed in them"+(
 _ax=[a for a in fig.axes if getattr(a,"name","")=="polar"] or [max(fig.axes,key=lambda a:a.get_position().width)]
 _p=_ax[0].get_position(); _w,_h=_p.width*0.88,_p.height*0.88
 _ax[0].set_position([_p.x0+(_p.width-_w)/2,_p.y0+(_p.height-_h)/2+0.045,_w,_h])
-H=[Patch(color=COL["lam"],label="Lamiaceae"),Patch(color=COL["ath"],label="Arabidopsis"),Patch(color=COL["cnl"],label="reference CNL"),Patch(color=COL["tnl"],label="reference TNL"),Patch(color=COL["rnl"],label="reference RNL"),Patch(color="#CBD2D9",label="core, single-copy-like (median 1)"),Patch(color="#ECEEF1",label="core, widespread, locally expanded"),
+H=[Patch(color=COL["lam"],label="Lamiaceae"),Patch(color=COL["ath"],label="Arabidopsis"),Patch(color=COL["cnl"],label="reference CNL"),Patch(color=COL["tnl"],label="reference TNL"),Patch(color=COL["rnl"],label="reference RNL"),Patch(color="#CBD2D9",label="core, single-copy-like (median 1)"),Patch(facecolor="#ECEEF1",edgecolor="#9AA3AD",linewidth=.6,label="core, widespread, locally expanded"),
    Patch(color="#C2447C",label="outgroup NLRs placed in clade"),
-   Patch(facecolor="#222",label="shared with outgroups"),Patch(facecolor="white",edgecolor="#222",label="Lamiaceae only"),
+   Patch(facecolor="#6B6B6B",label="shared with outgroups (older than Lamiaceae)"),
+   Patch(facecolor="#085F54",label="gained on the Lamiaceae stem")]+([Patch(facecolor="white",edgecolor=COL["lam"],label="gained within Lamiaceae")] if STATUS else [Patch(facecolor="white",edgecolor=COL["lam"],label="Lamiaceae only")])+[
    Patch(facecolor="white",edgecolor="#8a8a8a",hatch="//////",label="outgroups only")]
 fig.legend(handles=H,loc="lower center",bbox_to_anchor=(0.5,0.098),ncol=6,fontsize=7.6,frameon=False)
 if ROOT=="midpoint":
     rootline="Root: midpoint (display only); the 85-clade partition and the core clades do not depend on it."
 else:
     rootline="Display root: stem of "+ROOT.replace("Clade","C")+" (ADR1/RNL clade, with the outgroup sequence). Outgroup analyses place the root in the C18 + outgroup region;\nthe exact branch is unresolved, and the 85-clade partition and the core clades do not depend on it."
-stline=("Status from Dollo parsimony on the 51-species tree." if STATUS else "Status provisional: presence in Lamiaceae and/or any outgroup (no tree-based reconstruction yet).")
+stline=("Status from Dollo parsimony on the ASTRAL-Pro species tree of 51 species (each clade gained once, at the common ancestor of the species carrying it)." if STATUS else "Status provisional: presence in Lamiaceae and/or any outgroup (no tree-based reconstruction yet).")
 fig.text(0.5,0.008,"Rings, inside to outside: composition of tree leaves per clade (share of leaves); Lamiaceae species present (grey scale, 1–45);\n"
          "outgroups with NLRs placed in the clade by EPA-ng (Pau Paulownia, Ery Erythranthe, Ses Sesamum, Ant Antirrhinum, Ole Olea, Sol Solanum; nearest to Lamiaceae innermost);\n"
          "clade status; Lamiaceae genes per clade (log scale, bars). "+stline+"\n"

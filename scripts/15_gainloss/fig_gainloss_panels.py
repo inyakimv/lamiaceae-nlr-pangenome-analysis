@@ -27,6 +27,10 @@ ap = argparse.ArgumentParser()
 ap.add_argument("prefix"); ap.add_argument("matrix"); ap.add_argument("ingroup"); ap.add_argument("support"); ap.add_argument("out")
 ap.add_argument("--core", default="Clade18,Clade38,Clade42,Clade76")
 ap.add_argument("--title-note", default="")
+ap.add_argument("--letters", default="ab", help="panel letters for the tree and the scatter (default ab; use bc inside a larger figure)")
+ap.add_argument("--generax", default=None, help="generax_crown_ci.tsv: panel c from reconciliation (crown copies with 95%% interval) instead of Wagner")
+ap.add_argument("--label-outgroup-branches", action="store_true", help="also label internal branches outside Lamiaceae (crowded)")
+ap.add_argument("--stem-gained", default="Clade03,Clade37,Clade45,Clade66", help="clades gained on the Lamiaceae stem (panel c colour)")
 ap.add_argument("--min-tips", type=int, default=5, help="label internal branches leading to at least this many species (all values are in _branches.tsv)")
 a = ap.parse_args()
 CORE = a.core.split(",")
@@ -141,7 +145,7 @@ def draw(n):
         axb.plot([xs[n], xs[n]], [ys[n], ys[c]], color="#555555", lw=0.8, solid_capstyle="butt")
         axb.plot([xs[n], xs[c]], [ys[c], ys[c]], color=col, lw=lw, solid_capstyle="butt")
         g, l, _ = br.get(nid(c), (0, 0, ""))
-        if c.ch and (g or l) and (hot or nleaf(c) >= a.min_tips):
+        if c.ch and (g or l) and (hot or (nleaf(c) >= a.min_tips and (a.label_outgroup_branches or set(leaves(c)) <= set(ing)))):
             kw = dict(fontsize=7, ha="right", zorder=6, bbox=dict(boxstyle="square,pad=0.06", fc="white", ec="none"), fontweight="bold" if hot else "normal")
             if g: axb.text(xs[c] - 0.12, ys[c] - 0.10, f"+{g}", va="bottom", color=LAM if hot else INK, **kw)
             if l: axb.text(xs[c] - 0.12, ys[c] + 0.10, f"−{l}", va="top", color=LOSS, **kw)
@@ -188,45 +192,106 @@ for rows, lab, col in ((og_rows, "outgroups", MUTED), (lam_rows, f"Lamiaceae ({l
 axb.text(xcol, -1.3, "gained", fontsize=7, ha="right", color=MUTED); axb.text(xcol + 2.7, -1.3, "lost", fontsize=7, ha="right", color=LOSS)
 axb.axis("off")
 axb.set_title("Clade gains (+) and losses (−) on the species tree (Dollo)", pad=2)
-axb.text(-0.3, -3.0, "b", fontsize=10, fontweight="bold", va="bottom")
+L1, L2 = a.letters[0], a.letters[1]
+axb.text(-0.3, -3.0, L1, fontsize=10, fontweight="bold", va="bottom")
 
 # panel c
-xs_c = np.array([p[1] for p in pts], float); ys_c = np.array([p[2] for p in pts], float)
-rng = np.random.default_rng(1); jit = rng.uniform(-0.18, 0.18, len(xs_c))
-core_mask = np.array([p[0].split("_")[0] in CORE for p in pts])
-axc.scatter(xs_c[~core_mask] + jit[~core_mask], ys_c[~core_mask], s=12, color=GREY, edgecolor="none", alpha=0.85, label="other clades", zorder=2)
-axc.scatter(xs_c[core_mask] + jit[core_mask], ys_c[core_mask], s=26, color=LAM, edgecolor="white", linewidth=0.5, label="core clades", zorder=3)
-def pretty(cl):
-    base, _, sub = cl.partition("_")
-    return base.replace("Clade", "C") + (f" ({sub})" if sub else "")
-core_pts = sorted([(p, j) for p, j, c in zip(pts, jit, core_mask) if c], key=lambda t: -t[0][2])
-placed = []                                   # (x, log10 y) of labels already placed
-for (cl, x, y), j in core_pts:                # label beside its point; nudged down (with a leader) only if it would collide
-    lx, ly = x + j + 0.55, y
-    while any(abs(lx - px) < 3.0 and abs(np.log10(ly) - py) < 0.14 for px, py in placed):
-        ly = ly / 10 ** 0.14
-    placed.append((lx, np.log10(ly)))
-    moved = abs(np.log10(ly) - np.log10(y)) > 1e-9
-    axc.annotate(pretty(cl), (x + j, y), xytext=(lx, ly), textcoords="data", fontsize=7, color=LAM, va="center", ha="left", path_effects=HALO, zorder=5,
-                 arrowprops=dict(arrowstyle="-", color=LAM, lw=0.5, shrinkA=0, shrinkB=2.5) if moved else None)
-top = max(ys_c.max(), xs_c.max(), 1) * 1.5
-gx = np.linspace(0.5, max(xs_c.max(), 1) + 0.5, 50)
-axc.plot(gx, gx, color=MUTED, lw=0.8, ls="--", zorder=1)
-axc.text(gx[-1], gx[-1] * 1.12, "1:1", fontsize=7, color=MUTED, ha="right", va="bottom")
-axc.set_yscale("log"); axc.set_ylim(min(ys_c.min(), 0.5) * 0.7, top)
-axc.set_xlim(-0.6, xs_c.max() + 2.2)
-axc.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
-axc.set_xlabel("Copies at the Lamiaceae ancestor\n(Wagner parsimony)")
-axc.set_ylabel("Mean copies per present-day species")
-axc.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
-axc.set_title(f"{n_above} of {len(pts)} clades have more copies today\nthan in the Lamiaceae ancestor", pad=4)
-axc.legend(loc="upper center", bbox_to_anchor=(0.5, -0.30), ncol=2, frameon=False, handletextpad=0.3, columnspacing=1.2)
-axc.text(-0.22, 1.06, "c", transform=axc.transAxes, fontsize=10, fontweight="bold", va="bottom")
+if a.generax:
+    import csv
+    G = {r["family"]: r for r in csv.DictReader(open(a.generax), delimiter="\t")}
+    now = {}
+    for cl, row in M.items():                      # Clade18_RNL/_TNL/_other summed back to Clade18
+        b = cl.split("_")[0]; now[b] = now.get(b, 0) + np.mean([row[s_] for s_ in ing])
+    SG = a.stem_gained.split(",")
+    keep = [f for f in G if float(G[f]["crown_ml"]) > 0]
+    dropped = [f for f in G if f not in keep]
+    MAG = "#C2447C"; labs_c = []; placed_c = [(np.log10(float(G[f]["crown_ml"])), np.log10(max(now.get(f, 0), 1e-3))) for f in keep]
+    for f in keep:
+        x, lo, hi, y = float(G[f]["crown_ml"]), float(G[f]["crown_lo95"]), float(G[f]["crown_hi95"]), now.get(f, 0)
+        same = [g for g in keep if g != f and float(G[g]["crown_ml"]) == x and abs(np.log10(max(now.get(g, 0), 1e-3)) - np.log10(max(y, 1e-3))) < 0.06]
+        if same:                                             # nudge overlapping markers apart (x is an integer count; shift is display only)
+            x = x * (0.94 if f < same[0] else 1.06); lo = lo * x / float(G[f]["crown_ml"]); hi = hi * x / float(G[f]["crown_ml"])
+        core_ = f in CORE
+        axc.errorbar(x, y, xerr=[[x - lo], [hi - x]], fmt="o" if core_ else "D", ms=6 if core_ else 5,
+                     color=LAM if core_ else MAG, mec="white", mew=0.6, elinewidth=1.0, capsize=0, zorder=3)
+        labs_c.append((f, x, y, core_))
 
-note = (f"n = {len(pts)} clades present in Lamiaceae (Clade18 split into RNL and TNL) ({n_new} absent from the Lamiaceae ancestor, at 0). "
-        f"Dashed line: same copy number (curved because only y is on a log scale). Points jittered along x. Ancestral copies: {sum(xs_c):.0f} in total. Panel b: gains above each branch, losses (magenta) below; internal branches labelled when they lead to >= {a.min_tips} species; all branch values are in the gain/loss table. Open circles: species-tree nodes with ASTRAL local posterior probability < 0.95."
-        + (" " + a.title_note if a.title_note else ""))
-fig.text(0.70, 0.40, note, fontsize=7, color=MUTED, va="top", wrap=True)
+    # labels in columns: points with x < 3 get a column just right of x = 1-2, the rest a column at x ~ 11;
+    # within a column labels keep the points' vertical order and are spread to >= 0.11 log10 units apart
+    cols = {}
+    for f, x, y, core_ in labs_c:
+        cols.setdefault("left" if x < 3 else "right", []).append([f, x, y, core_, np.log10(max(y, 1e-3))])
+    for side, items in cols.items():
+        items.sort(key=lambda t: -t[4])
+        for k in range(1, len(items)):                       # push down until 0.11 apart
+            items[k][4] = min(items[k][4], items[k - 1][4] - 0.11)
+        lx = 10 ** (np.log10(max(t[1] for t in items)) + 0.12) if side == "left" else 11.5
+        for f, x, y, core_, ly in items:
+            colr = LAM if core_ else MAG
+            axc.annotate(f.replace("Clade", "C"), (x, y), xytext=(lx, 10 ** ly), textcoords="data", fontsize=7,
+                         color=colr, va="center", ha="left", path_effects=HALO, zorder=5,
+                         arrowprops=dict(arrowstyle="-", color=colr, lw=0.5, alpha=0.8, shrinkA=1, shrinkB=3))
+    lim = (0.08, 30)
+    axc.plot(lim, lim, color=MUTED, lw=0.8, ls="--", zorder=1)
+    xe = 18                                                 # right end of the x axis (xlim below) = top end of the visible line
+    axc.text(xe * 1.06, xe, "1:1", fontsize=7, color=MUTED, ha="left", va="center", clip_on=False)
+    axc.set_xscale("log"); axc.set_yscale("log"); axc.set_xlim(0.7, 18); axc.set_ylim(*lim)
+    fmt = matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}")
+    axc.xaxis.set_major_formatter(fmt); axc.yaxis.set_major_formatter(fmt)
+    axc.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    axc.set_xticks([1, 2, 5, 10])
+    axc.set_xlabel("Copies at the Lamiaceae ancestor\n(GeneRax reconciliation, 95% interval)")
+    axc.set_ylabel("Mean copies per present-day genome")
+    axc.set_title("Core clades shrank or stayed single-copy;\nClade 3 expanded after its gain", pad=4)
+    from matplotlib.lines import Line2D
+    axc.legend(handles=[Line2D([], [], marker="o", ls="", color=LAM, mec="white", label="core clades"),
+                        Line2D([], [], marker="D", ls="", color=MAG, mec="white", label="gained on the Lamiaceae stem")],
+               loc="upper center", bbox_to_anchor=(0.5, -0.30), ncol=1, frameon=False, handletextpad=0.3)
+    axc.text(-0.22, 1.06, L2, transform=axc.transAxes, fontsize=10, fontweight="bold", va="bottom")
+    note = (f"Panel {L2}: ancestral copies from the maximum-likelihood reconciliation (UndatedDL), bars 95% interval over 100 sampled "
+            f"reconciliations on the ML gene tree; present-day copies averaged over the {len(ing)} Lamiaceae genomes. "
+            f"Not shown (0 ancestral copies, lost on the stem): {', '.join(dropped) or 'none'}. Both axes log scale; dashed line, equal copy number. "
+            f"Panel {L1}: Dollo parsimony; gains above each branch, losses (magenta) below; internal branches labelled when they lead to >= {a.min_tips} Lamiaceae species (values for all branches in the gain/loss table); "
+            f"open circles, ASTRAL local posterior probability < 0.95." + (" " + a.title_note if a.title_note else ""))
+    summary = "panel c (GeneRax): " + "; ".join(f"{f} {G[f]['crown_ml']}->{now.get(f, 0):.2f}" for f in keep)
+else:
+    xs_c = np.array([p[1] for p in pts], float); ys_c = np.array([p[2] for p in pts], float)
+    rng = np.random.default_rng(1); jit = rng.uniform(-0.18, 0.18, len(xs_c))
+    core_mask = np.array([p[0].split("_")[0] in CORE for p in pts])
+    axc.scatter(xs_c[~core_mask] + jit[~core_mask], ys_c[~core_mask], s=12, color=GREY, edgecolor="none", alpha=0.85, label="other clades", zorder=2)
+    axc.scatter(xs_c[core_mask] + jit[core_mask], ys_c[core_mask], s=26, color=LAM, edgecolor="white", linewidth=0.5, label="core clades", zorder=3)
+    def pretty(cl):
+        base, _, sub = cl.partition("_")
+        return base.replace("Clade", "C") + (f" ({sub})" if sub else "")
+    core_pts = sorted([(p, j) for p, j, c in zip(pts, jit, core_mask) if c], key=lambda t: -t[0][2])
+    placed = []                                   # (x, log10 y) of labels already placed
+    for (cl, x, y), j in core_pts:                # label beside its point; nudged down (with a leader) only if it would collide
+        lx, ly = x + j + 0.55, y
+        while any(abs(lx - px) < 3.0 and abs(np.log10(ly) - py) < 0.14 for px, py in placed):
+            ly = ly / 10 ** 0.14
+        placed.append((lx, np.log10(ly)))
+        moved = abs(np.log10(ly) - np.log10(y)) > 1e-9
+        axc.annotate(pretty(cl), (x + j, y), xytext=(lx, ly), textcoords="data", fontsize=7, color=LAM, va="center", ha="left", path_effects=HALO, zorder=5,
+                     arrowprops=dict(arrowstyle="-", color=LAM, lw=0.5, shrinkA=0, shrinkB=2.5) if moved else None)
+    top = max(ys_c.max(), xs_c.max(), 1) * 1.5
+    gx = np.linspace(0.5, max(xs_c.max(), 1) + 0.5, 50)
+    axc.plot(gx, gx, color=MUTED, lw=0.8, ls="--", zorder=1)
+    axc.text(gx[-1], gx[-1] * 1.12, "1:1", fontsize=7, color=MUTED, ha="right", va="bottom")
+    axc.set_yscale("log"); axc.set_ylim(min(ys_c.min(), 0.5) * 0.7, top)
+    axc.set_xlim(-0.6, xs_c.max() + 2.2)
+    axc.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
+    axc.set_xlabel("Copies at the Lamiaceae ancestor\n(Wagner parsimony)")
+    axc.set_ylabel("Mean copies per present-day species")
+    axc.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+    axc.set_title(f"{n_above} of {len(pts)} clades have more copies today\nthan in the Lamiaceae ancestor", pad=4)
+    axc.legend(loc="upper center", bbox_to_anchor=(0.5, -0.30), ncol=2, frameon=False, handletextpad=0.3, columnspacing=1.2)
+    axc.text(-0.22, 1.06, L2, transform=axc.transAxes, fontsize=10, fontweight="bold", va="bottom")
+
+    note = (f"n = {len(pts)} clades present in Lamiaceae (Clade18 split into RNL and TNL) ({n_new} absent from the Lamiaceae ancestor, at 0). "
+            f"Dashed line: same copy number (curved because only y is on a log scale). Points jittered along x. Ancestral copies: {sum(xs_c):.0f} in total. Panel {L1}: gains above each branch, losses (magenta) below; internal branches labelled when they lead to >= {a.min_tips} species; all branch values are in the gain/loss table. Open circles: species-tree nodes with ASTRAL local posterior probability < 0.95."
+            + (" " + a.title_note if a.title_note else ""))
+    summary = f"panel c: {len(pts)} clades, {n_above} above the 1:1 line, {n_new} at 0 in the ancestor; ancestral total {sum(xs_c):.0f}"
 fig.savefig(a.out)
-print(f"panel c: {len(pts)} clades, {n_above} above the 1:1 line, {n_new} at 0 in the ancestor; ancestral total {sum(xs_c):.0f}")
+open(a.out.rsplit(".", 1)[0] + "_caption.txt", "w").write(note + "\n")
+print(summary); print("caption note written to", a.out.rsplit(".", 1)[0] + "_caption.txt")
 print("ok")

@@ -1,3 +1,4 @@
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25496568.svg)](https://doi.org/10.5281/zenodo.25496568)
 # Pan-NLRome of Lamiaceae: analysis scripts
 
 Scripts used for the manuscript on the NLR repertoire of 45 Lamiaceae genomes (*Paraleonurus japonicus* was excluded after assembly checks, see below). Only scripts that produced results or figures of the paper are included; raw genomes, intermediate files and results are not part of this repository. Software versions: see [SOFTWARE_VERSIONS.md](SOFTWARE_VERSIONS.md).
